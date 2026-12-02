@@ -1,0 +1,75 @@
+{
+  "generated_by": "scripts/train_reference_model.py (scikit-learn)",
+  "n_examples": 175,
+  "n_train": 129,
+  "n_test": 46,
+  "test_participants": [
+    "RP-004",
+    "RP-008",
+    "RP-012",
+    "RP-016",
+    "RP-020",
+    "RP-024"
+  ],
+  "test": {
+    "n": 46,
+    "mae": 6.509607507901722,
+    "rmse": 8.943786463661173,
+    "r2": 0.13465749689780981
+  },
+  "train": {
+    "n": 129,
+    "mae": 4.268011100063048,
+    "rmse": 5.654592528200524,
+    "r2": 0.5507653357578838
+  },
+  "baseline_persistence": {
+    "n": 46,
+    "mae": 7.397826086956522,
+    "rmse": 10.346234349626501,
+    "r2": -0.15800334692002438
+  },
+  "cv_fold_mae": [
+    5.399152101061083,
+    6.55623837138845,
+    4.740016078518515,
+    6.509607507901722
+  ],
+  "final_coefficients_standardised": [
+    1.255993914860753,
+    1.0267125216962503,
+    0.08575526338814751,
+    2.5341263652057995,
+    1.6186499346986785,
+    -0.3443988218599808,
+    0.46619622081415085,
+    -0.22966226841547846,
+    0.04837466337590267,
+    0.48009125106256634,
+    -0.03583081966005438,
+    -0.5425327656594469,
+    0.27882395894343776,
+    -0.06147467855656337,
+    0.5396988029501375,
+    -0.34595107015751836
+  ],
+  "final_intercept": 70.33885714285714,
+  "features": [
+    "completion_last",
+    "completion_mean3",
+    "completion_slope5",
+    "rom_pct_of_range",
+    "consistency_last",
+    "variability_last",
+    "accuracy_last",
+    "duration_last",
+    "reps_last",
+    "fatigue_last",
+    "days_since_prev",
+    "session_number",
+    "exercise=Hip Abduction",
+    "exercise=Knee Flexion",
+    "exercise=Shoulder Flexion",
+    "exercise=Wrist Extension"
+  ]
+}
