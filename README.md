@@ -10,16 +10,16 @@
 
 ## What it does
 
-| Section | What you can do |
+Four simple screens:
+
+| Screen | What you see |
 |---|---|
-| **Dashboard** | KPIs calculated from the filtered data: participants, sessions, average completion, duration and consistency, and participants with a statistically downward completion trend. Weekly trends, exercise breakdown, distribution. Date / exercise / participant filters, reset, and CSV export. |
-| **Participants** | Search, filter by exercise, sort any column, export, and open a participant. |
-| **Participant Analysis** | Session-by-session completion, accuracy, ROM, consistency/variability, duration/reps. OLS trend with 95% CI per metric, first-3 vs last-3 comparison, monitoring observations, and full session history. |
-| **Predictive Analytics** | Ridge regression for next-session completion, re-trained in the browser. Hold-out and grouped-CV metrics against naive baselines, predicted-vs-actual plot, out-of-fold predictions, next-session forecast with an empirical 80% interval, coefficients, and permutation importance. |
-| **Trend Monitoring** | Six transparent rules with adjustable thresholds. Every observation states why it was raised. |
-| **Data Quality** | Weighted quality score with the visible calculation, issue log filterable by type and severity, and an inspector for each source row. |
-| **Data & Upload** | Upload a CSV (validated, previewed, then analysed locally), switch between sample and uploaded data, download the sample CSV or an empty template. |
-| **Methodology** | Data generation, features, algorithm, split, metrics, rules, limitations, architecture diagram, and data dictionary. |
+| **Overview** | Key numbers, average completion week by week, a "Needs attention" list, and a comparison by exercise. Filter with the exercise chips. |
+| **Participants** | One card per fictional participant with a mini trend line, latest score, direction (Rising / Steady / Falling) and alert badge. Search and sort, then click a card. |
+| **Progress** | One person's sessions on a single chart (switch between completion, range of motion, consistency and session length), the model's next-session estimate with a likely range, and plain-language alerts. |
+| **Upload Data** | Download the sample CSV, upload your own, switch between them, and see an automatic data check. |
+
+Technical details (how the data were generated, the model, evaluation) are in [docs/METHODOLOGY.md](docs/METHODOLOGY.md) and [docs/DATA_DICTIONARY.md](docs/DATA_DICTIONARY.md). They are kept out of the app to keep it simple.
 
 ## Data science techniques
 - Synthetic longitudinal data generation with hidden trajectory archetypes and documented feature relationships
@@ -58,8 +58,8 @@ src/
     model.ts                  # features, ridge regression, evaluation
     stats.ts, export.ts
   context/DataContext.tsx     # active dataset, filters, derived analytics
-  components/                 # UI primitives, shell, charts, page views
-  app/                        # routes
+  components/                 # UI primitives, shell, charts, 4 page views
+  app/                        # routes: /, /participants, /progress, /data
 tests/pipeline.test.ts        # ingestion, analytics, monitoring, sklearn parity
 docs/DATA_DICTIONARY.md
 docs/METHODOLOGY.md

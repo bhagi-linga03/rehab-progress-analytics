@@ -2,195 +2,132 @@
 
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
-import { ArrowRight, Download, Search } from "lucide-react";
+import { Search } from "lucide-react";
 import { useData } from "@/context/DataContext";
-import { TREND_LABELS, type ParticipantSummary } from "@/lib/analytics";
-import { downloadCsv } from "@/lib/export";
-import { participantFlagStatus } from "@/lib/monitoring";
+import { groupByParticipant } from "@/lib/analytics";
+import { STATUS_TEXT, type Status, TREND_TEXT, statusOf } from "@/lib/plain";
 import { fmt, fmtSigned } from "@/lib/stats";
-import { FilterBar } from "../FilterBar";
-import { Badge, Button, Card, DataGate, EmptyState, PageHeader, SortHeader, TrendBadge, inputClass } from "../ui";
+import { C } from "../charts";
+import { Sparkline } from "../Sparkline";
+import { DataGate, EmptyState, PageHeader, cx, inputClass } from "../ui";
+import { ExerciseChips } from "./DashboardView";
 
-type SortKey = "participantId" | "exercise" | "sessions" | "latestDate" | "latestCompletion" | "latestRom" | "latestConsistency" | "slope" | "status";
-const STATUS_ORDER = { review: 0, observe: 1, none: 2 } as const;
+type SortKey = "id" | "attention" | "latest" | "change";
+const STATUS_ORDER: Record<Status, number> = { attention: 0, clear: 1 };
+const STATUS_STYLE: Record<Status, string> = {
+  attention: "bg-amber-100 text-amber-900",
+  clear: "bg-slate-100 text-slate-600",
+};
 
 export function ParticipantsView() {
   return (
     <>
-      <PageHeader
-        title="Participant monitoring"
-        subtitle="One row per fictional participant, calculated from the sessions that match the filters. Select a row to open the individual progress analysis."
-      />
+      <PageHeader title="Participants" subtitle="Each card shows one fictional participant's movement completion over time. Click a card to see their progress." />
       <DataGate>
-        <FilterBar showParticipant={false} />
-        <ParticipantTable />
+        <ExerciseChips />
+        <Grid />
       </DataGate>
     </>
   );
 }
 
-function ParticipantTable() {
-  const { summaries, flags, setSelectedParticipant } = useData();
+function Grid() {
+  const { sessions, summaries, flags, setSelectedParticipant } = useData();
   const router = useRouter();
   const [query, setQuery] = useState("");
-  const [sort, setSort] = useState<{ key: SortKey; dir: "asc" | "desc" }>({ key: "participantId", dir: "asc" });
+  const [sort, setSort] = useState<SortKey>("attention");
 
-  const statusById = useMemo(() => {
-    const m = new Map<string, "review" | "observe" | "none">();
-    for (const s of summaries) m.set(s.participantId, participantFlagStatus(flags.filter((f) => f.participantId === s.participantId)));
-    return m;
-  }, [summaries, flags]);
-
-  const rows = useMemo(() => {
+  const cards = useMemo(() => {
+    const groups = groupByParticipant(sessions);
     const q = query.trim().toUpperCase();
-    const filtered = summaries.filter((s) => !q || s.participantId.includes(q) || s.exerciseTypes.join(" ").toUpperCase().includes(q));
-    const val = (s: ParticipantSummary): string | number => {
-      switch (sort.key) {
-        case "participantId":
-          return s.participantId;
-        case "exercise":
-          return s.exerciseTypes.join(", ");
-        case "sessions":
-          return s.sessions;
-        case "latestDate":
-          return s.latestDate;
-        case "latestCompletion":
-          return s.latestCompletion ?? -Infinity;
-        case "latestRom":
-          return s.latestRom ?? -Infinity;
-        case "latestConsistency":
-          return s.latestConsistency ?? -Infinity;
-        case "slope":
-          return s.completionTrend.fit?.slope ?? -Infinity;
-        case "status":
-          return STATUS_ORDER[statusById.get(s.participantId) ?? "none"];
-      }
-    };
-    return [...filtered].sort((a, b) => {
-      const va = val(a);
-      const vb = val(b);
-      const c = va < vb ? -1 : va > vb ? 1 : 0;
-      return sort.dir === "asc" ? c : -c;
-    });
-  }, [summaries, query, sort, statusById]);
-
-  const onSort = (key: SortKey) => setSort((s) => ({ key, dir: s.key === key && s.dir === "asc" ? "desc" : "asc" }));
-  const open = (id: string) => {
-    setSelectedParticipant(id);
-    router.push("/analysis");
-  };
+    return summaries
+      .filter((s) => !q || s.participantId.includes(q))
+      .map((s) => {
+        const status = statusOf(flags.filter((f) => f.participantId === s.participantId));
+        const change = s.recentCompletion !== null && s.baselineCompletion !== null ? s.recentCompletion - s.baselineCompletion : null;
+        return { s, status, change, values: (groups.get(s.participantId) ?? []).map((x) => x.completion) };
+      })
+      .sort((a, b) => {
+        if (sort === "attention") return STATUS_ORDER[a.status] - STATUS_ORDER[b.status] || a.s.participantId.localeCompare(b.s.participantId);
+        if (sort === "latest") return (b.s.latestCompletion ?? -1) - (a.s.latestCompletion ?? -1);
+        if (sort === "change") return (b.change ?? -999) - (a.change ?? -999);
+        return a.s.participantId.localeCompare(b.s.participantId);
+      });
+  }, [sessions, summaries, flags, query, sort]);
 
   return (
-    <Card
-      title={`Participants (${rows.length})`}
-      description="Latest values are from each participant's most recent session in the selection. Trend = OLS slope of completion vs session number."
-      actions={
-        <Button
-          onClick={() =>
-            downloadCsv(
-              "participants.csv",
-              rows.map((s) => ({
-                participant_id: s.participantId,
-                exercise_types: s.exerciseTypes.join("; "),
-                sessions: s.sessions,
-                latest_session_date: s.latestDate,
-                latest_completion_pct: s.latestCompletion,
-                latest_rom_deg: s.latestRom,
-                latest_consistency: s.latestConsistency,
-                completion_slope_per_session: s.completionTrend.fit?.slope ?? null,
-                progress_trend: TREND_LABELS[s.completionTrend.direction],
-                monitoring_status: statusById.get(s.participantId),
-              })),
-            )
-          }
-        >
-          <Download className="h-4 w-4" aria-hidden /> Export table
-        </Button>
-      }
-    >
-      <div className="relative mb-4 max-w-sm">
-        <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400" aria-hidden />
-        <label htmlFor="p-search" className="sr-only">
-          Search participants
-        </label>
-        <input
-          id="p-search"
-          type="search"
-          placeholder="Search participant ID or exercise…"
-          className={`${inputClass} pl-9`}
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-        />
-      </div>
-      {rows.length === 0 ? (
-        <EmptyState title="No participants match">Try a different search term or reset the filters.</EmptyState>
-      ) : (
-        <div className="relative -mx-5 overflow-x-auto">
-          <table className="min-w-full text-sm">
-            <thead className="border-y border-slate-200 bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
-              <tr>
-                <SortHeader label="Participant" k="participantId" sort={sort} onSort={onSort} />
-                <SortHeader label="Exercise" k="exercise" sort={sort} onSort={onSort} />
-                <SortHeader label="Sessions" k="sessions" sort={sort} onSort={onSort} align="right" />
-                <SortHeader label="Latest session" k="latestDate" sort={sort} onSort={onSort} />
-                <SortHeader label="Completion %" k="latestCompletion" sort={sort} onSort={onSort} align="right" />
-                <SortHeader label="ROM °" k="latestRom" sort={sort} onSort={onSort} align="right" />
-                <SortHeader label="Consistency" k="latestConsistency" sort={sort} onSort={onSort} align="right" />
-                <SortHeader label="Slope / session" k="slope" sort={sort} onSort={onSort} align="right" />
-                <th scope="col" className="px-3 py-2 font-medium">
-                  Progress trend
-                </th>
-                <SortHeader label="Monitoring" k="status" sort={sort} onSort={onSort} />
-                <th scope="col" className="px-3 py-2">
-                  <span className="sr-only">Open</span>
-                </th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {rows.map((s) => {
-                const st = statusById.get(s.participantId);
-                return (
-                  <tr key={s.participantId} className="cursor-pointer hover:bg-teal-50/40" onClick={() => open(s.participantId)}>
-                    <td className="px-3 py-2 font-mono font-medium text-navy-900">{s.participantId}</td>
-                    <td className="px-3 py-2 text-slate-600">{s.exerciseTypes.join(", ")}</td>
-                    <td className="px-3 py-2 text-right tabular-nums">{s.sessions}</td>
-                    <td className="px-3 py-2 tabular-nums text-slate-600">{s.latestDate}</td>
-                    <td className="px-3 py-2 text-right tabular-nums">{fmt(s.latestCompletion)}</td>
-                    <td className="px-3 py-2 text-right tabular-nums">{fmt(s.latestRom)}</td>
-                    <td className="px-3 py-2 text-right tabular-nums">{fmt(s.latestConsistency)}</td>
-                    <td className="px-3 py-2 text-right tabular-nums">{fmtSigned(s.completionTrend.fit?.slope, 2)}</td>
-                    <td className="px-3 py-2">
-                      <TrendBadge direction={s.completionTrend.direction} />
-                    </td>
-                    <td className="px-3 py-2">
-                      {st === "review" ? (
-                        <Badge tone="amber">Review suggested</Badge>
-                      ) : st === "observe" ? (
-                        <Badge tone="blue">Observation</Badge>
-                      ) : (
-                        <Badge tone="slate">No flags</Badge>
-                      )}
-                    </td>
-                    <td className="px-3 py-2 text-right">
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          open(s.participantId);
-                        }}
-                        className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-teal-700 hover:bg-teal-50"
-                        aria-label={`Open analysis for ${s.participantId}`}
-                      >
-                        Analyse <ArrowRight className="h-3.5 w-3.5" aria-hidden />
-                      </button>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+    <>
+      <div className="mb-5 flex flex-col gap-3 sm:flex-row">
+        <div className="relative flex-1 sm:max-w-xs">
+          <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400" aria-hidden />
+          <label htmlFor="p-search" className="sr-only">
+            Search participants
+          </label>
+          <input id="p-search" type="search" placeholder="Search ID, e.g. RP-012" className={`${inputClass} pl-9`} value={query} onChange={(e) => setQuery(e.target.value)} />
         </div>
+        <label htmlFor="p-sort" className="sr-only">
+          Sort participants
+        </label>
+        <select id="p-sort" className={`${inputClass} sm:w-56`} value={sort} onChange={(e) => setSort(e.target.value as SortKey)}>
+          <option value="attention">Sort: needs attention first</option>
+          <option value="latest">Sort: highest latest score</option>
+          <option value="change">Sort: biggest improvement</option>
+          <option value="id">Sort: participant ID</option>
+        </select>
+      </div>
+
+      {cards.length === 0 ? (
+        <EmptyState title="No participants match" />
+      ) : (
+        <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+          {cards.map(({ s, status, change, values }) => {
+            const trend = TREND_TEXT[s.completionTrend.direction];
+            return (
+              <li key={s.participantId}>
+                <button
+                  type="button"
+                  aria-label={`Open progress for ${s.participantId}`}
+                  onClick={() => {
+                    setSelectedParticipant(s.participantId);
+                    router.push("/progress");
+                  }}
+                  className="w-full rounded-xl border border-slate-200 bg-white p-4 text-left shadow-sm transition hover:-translate-y-0.5 hover:border-teal-400 hover:shadow-md focus-visible:outline-2 focus-visible:outline-teal-600"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <p className="font-mono font-semibold text-navy-900">{s.participantId}</p>
+                      <p className="text-xs text-slate-500">
+                        {s.exerciseTypes.join(", ")} · {s.sessions} sessions
+                      </p>
+                    </div>
+                    <span className={cx("whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-medium", STATUS_STYLE[status])}>{STATUS_TEXT[status]}</span>
+                  </div>
+                  <div className="my-2">
+                    <Sparkline values={values} color={trend.tone === "down" ? C.amber : C.teal} />
+                  </div>
+                  <div className="flex items-end justify-between">
+                    <div>
+                      <p className="text-2xl font-semibold tabular-nums text-navy-900">{fmt(s.latestCompletion, 0, "%")}</p>
+                      <p className="text-xs text-slate-500">latest completion</p>
+                    </div>
+                    <div className="text-right">
+                      <p
+                        className={cx(
+                          "text-sm font-medium",
+                          trend.tone === "up" ? "text-teal-700" : trend.tone === "down" ? "text-amber-700" : "text-slate-500",
+                        )}
+                      >
+                        {trend.arrow} {trend.label}
+                      </p>
+                      <p className="text-xs text-slate-500">{fmtSigned(change, 0)} pts since start</p>
+                    </div>
+                  </div>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
       )}
-    </Card>
+    </>
   );
 }

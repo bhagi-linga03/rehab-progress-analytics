@@ -278,7 +278,7 @@ export function assessAndClean(rows: RawRow[]): {
           severity: "warning",
           field: "participant_id",
           value: rawPid,
-          message: `Identifier "${rawPid}" differs in case or whitespace from the normalised form "${participantId}".`,
+          message: `Participant ID written as "${rawPid}" instead of "${participantId}".`,
           handling: `Normalised to "${participantId}".`,
         });
       } else if (dominantShape && idShape(participantId) !== dominantShape) {
@@ -377,7 +377,7 @@ export function assessAndClean(rows: RawRow[]): {
           severity: "error",
           field: col,
           value: v,
-          message: `${spec.label} ${v} is outside the documented measurement range ${lo}–${hi}${spec.unit && spec.unit.length <= 2 ? spec.unit : ""}.`,
+          message: `${spec.label} is ${v}, which isn't possible (allowed ${lo}–${hi}${spec.unit && spec.unit.length <= 2 ? spec.unit : ""}).`,
           handling: "Value treated as missing (excluded from metrics and model).",
         });
         continue;
@@ -454,7 +454,7 @@ export function assessAndClean(rows: RawRow[]): {
           severity: "warning",
           field: col,
           value: `${a} → ${b}`,
-          message: `${FIELD_BY_KEY[col].label} changed by ${delta > 0 ? "+" : ""}${delta.toFixed(1)} since the previous session (${prev.sessionId}); limit ±${limit.toFixed(1)}.`,
+          message: `${FIELD_BY_KEY[col].label} ${delta > 0 ? "jumped up" : "dropped"} by ${Math.abs(delta).toFixed(1)} since the previous session, which is unusually large.`,
           handling: "Retained; worth verifying against the source recording.",
         });
       }

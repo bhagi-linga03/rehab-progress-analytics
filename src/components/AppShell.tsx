@@ -8,21 +8,17 @@ import { useData } from "@/context/DataContext";
 import { cx } from "./ui";
 
 export const NAV = [
-  { href: "/", label: "Dashboard" },
+  { href: "/", label: "Overview" },
   { href: "/participants", label: "Participants" },
-  { href: "/analysis", label: "Participant Analysis" },
-  { href: "/predictive", label: "Predictive Analytics" },
-  { href: "/monitoring", label: "Trend Monitoring" },
-  { href: "/data-quality", label: "Data Quality" },
-  { href: "/data", label: "Data & Upload" },
-  { href: "/methodology", label: "Methodology" },
+  { href: "/progress", label: "Progress" },
+  { href: "/data", label: "Upload Data" },
 ];
 
 export const DISCLAIMER =
   "Demonstration application. All patient records and measurements are synthetic and do not represent real individuals, clinical trials, or validated clinical outcomes.";
 
 function DatasetSwitch() {
-  const { active, uploaded, setActive, dataset } = useData();
+  const { active, uploaded, setActive } = useData();
   return (
     <div className="flex items-center gap-2 text-xs">
       <Database className="h-4 w-4 text-teal-300" aria-hidden />
@@ -35,12 +31,11 @@ function DatasetSwitch() {
         onChange={(e) => setActive(e.target.value as "sample" | "upload")}
         className="max-w-[14rem] rounded-md border border-navy-700 bg-navy-900 px-2 py-1 text-xs text-white focus:outline-none focus:ring-2 focus:ring-teal-400"
       >
-        <option value="sample">Synthetic sample data</option>
+        <option value="sample">Sample data</option>
         <option value="upload" disabled={!uploaded}>
-          {uploaded ? `Uploaded: ${uploaded.name}` : "Uploaded data (none yet)"}
+          {uploaded ? `My file: ${uploaded.name}` : "My file (none yet)"}
         </option>
       </select>
-      {dataset && <span className="hidden text-navy-200 lg:inline">{dataset.sessions.length} analysed records</span>}
     </div>
   );
 }
@@ -85,15 +80,14 @@ export function AppShell({ children }: { children: ReactNode }) {
         <p className="mx-auto flex max-w-7xl items-start gap-2 px-4 py-2 text-xs text-amber-900 sm:px-6 sm:text-sm">
           <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
           <span>
-            <strong>{DISCLAIMER}</strong> Not a diagnostic or treatment tool.
+            <strong>{DISCLAIMER}</strong>
           </span>
         </p>
       </div>
       <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6">{children}</main>
       <footer className="border-t border-slate-200 bg-white">
         <div className="mx-auto max-w-7xl px-4 py-4 text-xs text-slate-500 sm:px-6">
-          Independent technical demonstration. Not affiliated with, endorsed by, or using data from any company. All processing runs in your browser; uploaded
-          files are never transmitted.
+          Independent demo · synthetic data only · not medical advice · your files stay in your browser.
         </div>
       </footer>
     </div>
