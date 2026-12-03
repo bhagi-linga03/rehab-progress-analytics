@@ -4,7 +4,7 @@
 
 > **Demonstration application.** All patient records and measurements are synthetic and do not represent real individuals, clinical trials, or validated clinical outcomes. This is an independent technical proof of concept. It is not a product of, affiliated with, or based on data from any company, and it is not a diagnostic or treatment tool.
 
-- **Live app:** _LIVE_URL_
+- **Live app:** https://rehab-progress-analytics.vercel.app · **Source:** https://github.com/bhagi-linga03/rehab-progress-analytics
 - **Stack:** Next.js 16 (App Router) · React 19 · TypeScript · Tailwind CSS 4 · Recharts · Lucide · PapaParse · Python (NumPy, pandas, scikit-learn) for offline data generation and model reference
 - **No backend, no external APIs, no API keys.** All analysis, including model training on uploaded files, runs in the browser.
 
